@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import RevealSecretForm from './RevealSecretForm.svelte';
-import { encryptData } from '../lib/browserCrypto';
+import {
+  encryptData,
+  encryptDataWithRandomKey,
+  encryptDataLegacy
+} from '../lib/browserCrypto';
 
 // Mock fetch for API calls
 const mockFetch = vi.fn();
@@ -312,6 +316,71 @@ describe('RevealSecretForm Integration Tests', () => {
       const submitButton = screen.getByRole('button', {
         name: /reveal secret/i
       });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/secret/i)).toBeInTheDocument();
+      });
+
+      const secretTextArea = screen.getByLabelText(
+        /secret/i
+      ) as HTMLTextAreaElement;
+      expect(secretTextArea.value).toBe(secretText);
+    });
+
+    it('should handle v2 random 256-bit key one-click hash decryption', async () => {
+      const secretText = 'One-click v2 key secret!';
+      const { encrypted, key } = await encryptDataWithRandomKey(secretText);
+
+      Object.defineProperty(window, 'location', {
+        value: { hash: `#${key}`, pathname: '/share/test', search: '' },
+        writable: true
+      });
+
+      render(RevealSecretForm, {
+        props: {
+          id: 'test-id',
+          destruct: false,
+          expireIn: '2 hours',
+          encryptedData: encrypted
+        }
+      });
+
+      const submitButton = screen.getByRole('button', {
+        name: /reveal secret/i
+      });
+      await user.click(submitButton);
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/secret/i)).toBeInTheDocument();
+      });
+
+      const secretTextArea = screen.getByLabelText(
+        /secret/i
+      ) as HTMLTextAreaElement;
+      expect(secretTextArea.value).toBe(secretText);
+    });
+
+    it('should handle legacy v1 PBKDF2 secret decryption', async () => {
+      const password = 'legacy-v1-password';
+      const secretText = 'Legacy v1 PBKDF2 secret!';
+      const encryptedData = await encryptDataLegacy(secretText, password);
+
+      render(RevealSecretForm, {
+        props: {
+          id: 'test-id',
+          destruct: false,
+          expireIn: '2 hours',
+          encryptedData
+        }
+      });
+
+      const passwordInput = screen.getByLabelText(/password/i);
+      const submitButton = screen.getByRole('button', {
+        name: /reveal secret/i
+      });
+
+      await user.type(passwordInput, password);
       await user.click(submitButton);
 
       await waitFor(() => {

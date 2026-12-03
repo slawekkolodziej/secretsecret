@@ -4055,6 +4055,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"hash-wasm@npm:^4.13.0":
+  version: 4.13.0
+  resolution: "hash-wasm@npm:4.13.0"
+  checksum: 10/3b3ebd1273cc0ef6c248d3163ad640a9c689e9e36cb5d35070a913043c98dff115e13ca96b31b148b33d8fc5be46b6f199c226ab7d8d576082e16282f5ffa844
+  languageName: node
+  linkType: hard
+
 "hast-util-from-html@npm:^2.0.0":
   version: 2.0.1
   resolution: "hast-util-from-html@npm:2.0.1"
@@ -6808,6 +6815,7 @@ __metadata:
     eslint-plugin-svelte: "npm:^3.12.1"
     globals: "npm:^16.3.0"
     happy-dom: "npm:^18.0.1"
+    hash-wasm: "npm:^4.13.0"
     humanize-duration: "npm:^3.33.0"
     jsdom: "npm:^26.1.0"
     omgopass: "npm:^3.2.1"

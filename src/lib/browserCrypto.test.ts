@@ -1,9 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { encryptData, decryptData } from './browserCrypto';
+import {
+  encryptData,
+  encryptDataWithRandomKey,
+  encryptDataLegacy,
+  generateRandomKey,
+  decryptData,
+  V2_ARGON2ID_PREFIX,
+  V2_KEY_PREFIX
+} from './browserCrypto';
 
 describe('browserCrypto', () => {
-  describe('encryptData', () => {
-    it('should encrypt data and return base64 string', async () => {
+  describe('encryptData (v2 Argon2id)', () => {
+    it('should encrypt data and return v2:argon2id prefixed base64 string', async () => {
       const secretData = 'test secret';
       const password = 'test password';
 
@@ -11,35 +19,35 @@ describe('browserCrypto', () => {
 
       expect(result).toBeDefined();
       expect(typeof result).toBe('string');
-      expect(result.length).toBeGreaterThan(0);
-      // Should be valid base64
-      expect(result).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
+      expect(result.startsWith(V2_ARGON2ID_PREFIX)).toBe(true);
+      const payload = result.slice(V2_ARGON2ID_PREFIX.length);
+      expect(payload).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
     });
 
     it('should handle empty string', async () => {
       const result = await encryptData('', 'password');
 
-      expect(result).toBeDefined();
-      expect(typeof result).toBe('string');
-      expect(result).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
+      expect(result.startsWith(V2_ARGON2ID_PREFIX)).toBe(true);
+      const payload = result.slice(V2_ARGON2ID_PREFIX.length);
+      expect(payload).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
     });
 
     it('should handle special characters and unicode', async () => {
       const specialChars = '!@#$%^&*(){}[]|\\:";\'<>?,./ 中文 🎉';
       const result = await encryptData(specialChars, 'password');
 
-      expect(result).toBeDefined();
-      expect(typeof result).toBe('string');
-      expect(result).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
+      expect(result.startsWith(V2_ARGON2ID_PREFIX)).toBe(true);
+      const decrypted = await decryptData(result, 'password');
+      expect(decrypted).toBe(specialChars);
     });
 
     it('should handle long strings', async () => {
       const longString = 'a'.repeat(10000);
       const result = await encryptData(longString, 'password');
 
-      expect(result).toBeDefined();
-      expect(typeof result).toBe('string');
-      expect(result).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
+      expect(result.startsWith(V2_ARGON2ID_PREFIX)).toBe(true);
+      const decrypted = await decryptData(result, 'password');
+      expect(decrypted).toBe(longString);
     });
 
     it('should produce different results for same data (due to random salt/IV)', async () => {
@@ -49,7 +57,7 @@ describe('browserCrypto', () => {
       const result1 = await encryptData(data, password);
       const result2 = await encryptData(data, password);
 
-      expect(result1).not.toBe(result2); // Different due to random salt and IV
+      expect(result1).not.toBe(result2);
     });
 
     it('should produce different results for different passwords', async () => {
@@ -59,6 +67,71 @@ describe('browserCrypto', () => {
       const result2 = await encryptData(data, 'password2');
 
       expect(result1).not.toBe(result2);
+    });
+  });
+
+  describe('encryptDataWithRandomKey (v2 256-bit key)', () => {
+    it('should generate a 256-bit base64url key (43 chars)', () => {
+      const key = generateRandomKey();
+      expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    });
+
+    it('should encrypt and decrypt data using a 256-bit random key', async () => {
+      const originalData = 'one-click post-quantum secret 🔐';
+      const { encrypted, key } = await encryptDataWithRandomKey(originalData);
+
+      expect(encrypted.startsWith(V2_KEY_PREFIX)).toBe(true);
+      expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+      const decrypted = await decryptData(encrypted, key);
+      expect(decrypted).toBe(originalData);
+    });
+
+    it('should fail decryption with wrong random key', async () => {
+      const { encrypted } = await encryptDataWithRandomKey('secret');
+      const wrongKey = generateRandomKey();
+
+      await expect(decryptData(encrypted, wrongKey)).rejects.toThrow();
+    });
+
+    it('should fail decryption with invalid key length', async () => {
+      const { encrypted } = await encryptDataWithRandomKey('secret');
+
+      await expect(decryptData(encrypted, 'too-short')).rejects.toThrow();
+    });
+
+    it('should fail decryption when payload is tampered with', async () => {
+      const { encrypted, key } = await encryptDataWithRandomKey('secret');
+      const tampered =
+        encrypted.slice(0, -1) + (encrypted.endsWith('A') ? 'B' : 'A');
+
+      await expect(decryptData(tampered, key)).rejects.toThrow();
+    });
+
+    it('should reject short v2:key payloads', async () => {
+      const key = generateRandomKey();
+      await expect(
+        decryptData(`${V2_KEY_PREFIX}c2hvcnQ=`, key)
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('legacy v1 PBKDF2 backwards compatibility', () => {
+    it('should decrypt legacy v1 PBKDF2 encrypted data without version prefix', async () => {
+      const originalData = 'legacy secret created before v2';
+      const password = 'legacy-password';
+
+      const legacyEncrypted = await encryptDataLegacy(originalData, password);
+      expect(legacyEncrypted).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
+      expect(legacyEncrypted.includes(':')).toBe(false);
+
+      const decrypted = await decryptData(legacyEncrypted, password);
+      expect(decrypted).toBe(originalData);
+    });
+
+    it('should fail legacy v1 decryption with wrong password', async () => {
+      const legacyEncrypted = await encryptDataLegacy('legacy secret', 'right');
+      await expect(decryptData(legacyEncrypted, 'wrong')).rejects.toThrow();
     });
   });
 
@@ -125,6 +198,9 @@ describe('browserCrypto', () => {
       const password = 'password';
 
       await expect(decryptData(shortData, password)).rejects.toThrow();
+      await expect(
+        decryptData(`${V2_ARGON2ID_PREFIX}${shortData}`, password)
+      ).rejects.toThrow();
     });
   });
 
@@ -162,7 +238,6 @@ describe('browserCrypto', () => {
     const passwords = [
       'simple',
       'Complex123!',
-      '',
       '中文密码',
       '🔐🔑',
       'very-long-password-with-many-characters-' + 'x'.repeat(100),
@@ -180,26 +255,30 @@ describe('browserCrypto', () => {
         expect(decrypted).toBe(data);
       });
     });
+
+    it('should reject empty password', async () => {
+      await expect(encryptData('test data', '')).rejects.toThrow();
+    });
   });
 
   describe('data format validation', () => {
-    it('should produce encrypted data with expected structure', async () => {
+    it('should produce encrypted data with expected v2 structure', async () => {
       const data = 'test';
       const password = 'password';
 
       const encrypted = await encryptData(data, password);
+      expect(encrypted.startsWith(V2_ARGON2ID_PREFIX)).toBe(true);
 
-      // Decode base64 to check structure
-      const decoded = atob(encrypted);
+      const payload = encrypted.slice(V2_ARGON2ID_PREFIX.length);
+      const decoded = atob(payload);
       const bytes = new Uint8Array(decoded.length);
       for (let i = 0; i < decoded.length; i++) {
         bytes[i] = decoded.charCodeAt(i);
       }
 
-      // Should have at least salt(16) + iv(12) + some encrypted data
-      expect(bytes.length).toBeGreaterThanOrEqual(28);
+      // Should have at least salt(16) + iv(12) + ciphertext + GCM tag(16)
+      expect(bytes.length).toBeGreaterThanOrEqual(44);
 
-      // First 16 bytes should be salt, next 12 should be IV
       const salt = bytes.slice(0, 16);
       const iv = bytes.slice(16, 28);
       const encryptedContent = bytes.slice(28);
@@ -216,9 +295,8 @@ describe('browserCrypto', () => {
       const encrypted1 = await encryptData(data, password);
       const encrypted2 = await encryptData(data, password);
 
-      // Decode both
-      const decoded1 = atob(encrypted1);
-      const decoded2 = atob(encrypted2);
+      const decoded1 = atob(encrypted1.slice(V2_ARGON2ID_PREFIX.length));
+      const decoded2 = atob(encrypted2.slice(V2_ARGON2ID_PREFIX.length));
 
       const bytes1 = new Uint8Array(decoded1.length);
       const bytes2 = new Uint8Array(decoded2.length);
@@ -230,12 +308,10 @@ describe('browserCrypto', () => {
         bytes2[i] = decoded2.charCodeAt(i);
       }
 
-      // Salts should be different
       const salt1 = bytes1.slice(0, 16);
       const salt2 = bytes2.slice(0, 16);
       expect(Array.from(salt1)).not.toEqual(Array.from(salt2));
 
-      // IVs should be different
       const iv1 = bytes1.slice(16, 28);
       const iv2 = bytes2.slice(16, 28);
       expect(Array.from(iv1)).not.toEqual(Array.from(iv2));
@@ -244,10 +320,6 @@ describe('browserCrypto', () => {
 
   describe('crypto algorithm validation', () => {
     it('should use strong cryptographic parameters', async () => {
-      // This test ensures we're using the expected parameters
-      // We can't directly test the crypto parameters without mocking,
-      // but we can test that the functionality works as expected
-
       const data = 'test data';
       const password = 'test password';
 
@@ -255,8 +327,6 @@ describe('browserCrypto', () => {
       const decrypted = await decryptData(encrypted, password);
 
       expect(decrypted).toBe(data);
-
-      // The encrypted data should be significantly different from the original
       expect(encrypted).not.toContain(data);
       expect(encrypted).not.toContain(password);
     });
@@ -267,15 +337,18 @@ describe('browserCrypto', () => {
 
       const encrypted = await encryptData(data, password);
 
-      // Tamper with the encrypted data
-      let tamperedData = encrypted.slice(0, -1) + 'X'; // Change last character
-
+      // Tamper with last character
+      let tamperedData =
+        encrypted.slice(0, -1) + (encrypted.endsWith('X') ? 'Y' : 'X');
       await expect(decryptData(tamperedData, password)).rejects.toThrow();
 
-      // Try changing a character in the middle
-      const mid = Math.floor(encrypted.length / 2);
-      tamperedData = encrypted.slice(0, mid) + 'Y' + encrypted.slice(mid + 1);
-
+      // Tamper with a character in the middle of the payload
+      const payloadStart = V2_ARGON2ID_PREFIX.length;
+      const mid =
+        payloadStart + Math.floor((encrypted.length - payloadStart) / 2);
+      const replacement = encrypted[mid] === 'Y' ? 'Z' : 'Y';
+      tamperedData =
+        encrypted.slice(0, mid) + replacement + encrypted.slice(mid + 1);
       await expect(decryptData(tamperedData, password)).rejects.toThrow();
     });
   });
