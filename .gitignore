@@ -24,15 +24,6 @@ pnpm-debug.log*
 # IDE-specific files
 .vscode
 
-# Yarn
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
-
 # Test coverage & E2E artifacts
 coverage/
 playwright-report/
