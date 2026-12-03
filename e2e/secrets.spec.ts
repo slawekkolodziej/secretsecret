@@ -1,7 +1,50 @@
+import { webcrypto } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 
 async function waitForHydration(page: Page) {
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+}
+
+async function encryptLegacyV1(
+  plaintext: string,
+  password: string
+): Promise<string> {
+  const enc = new TextEncoder();
+  const salt = webcrypto.getRandomValues(new Uint8Array(16));
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const passwordKey = await webcrypto.subtle.importKey(
+    'raw',
+    enc.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+  const aesKey = await webcrypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: 250000,
+      hash: 'SHA-256'
+    },
+    passwordKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt']
+  );
+  const ciphertext = new Uint8Array(
+    await webcrypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      aesKey,
+      enc.encode(plaintext)
+    )
+  );
+  const combined = new Uint8Array(
+    salt.byteLength + iv.byteLength + ciphertext.byteLength
+  );
+  combined.set(salt, 0);
+  combined.set(iv, salt.byteLength);
+  combined.set(ciphertext, salt.byteLength + iv.byteLength);
+  return Buffer.from(combined).toString('base64');
 }
 
 test.describe('Secret sharing E2E', () => {
@@ -181,5 +224,39 @@ test.describe('Secret sharing E2E', () => {
       .click();
 
     await expect(recipientPage.getByText(fileName)).toBeVisible();
+  });
+
+  test('reveals a legacy v1 (PBKDF2) secret for backwards compatibility', async ({
+    page,
+    request
+  }) => {
+    const secretText = `Legacy v1 PBKDF2 E2E secret ${Date.now()}`;
+    const legacyPassword = 'legacy-v1-e2e-password';
+    const legacyCiphertext = await encryptLegacyV1(
+      JSON.stringify({ text: secretText, files: [] }),
+      legacyPassword
+    );
+
+    expect(legacyCiphertext.includes(':')).toBe(false);
+
+    const response = await request.post('/api/secrets', {
+      data: {
+        secret: legacyCiphertext,
+        destruct: true,
+        expire: '3600'
+      }
+    });
+    expect(response.ok()).toBe(true);
+    const { id } = (await response.json()) as { id: string };
+
+    await page.goto(`/share/${id}`);
+    await waitForHydration(page);
+
+    await page.locator('#passphrase').fill(legacyPassword);
+    await page
+      .getByRole('button', { name: 'Reveal Secret', exact: true })
+      .click();
+
+    await expect(page.locator('#secret')).toHaveValue(secretText);
   });
 });
