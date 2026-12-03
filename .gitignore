@@ -33,8 +33,10 @@ pnpm-debug.log*
 !.yarn/sdks
 !.yarn/versions
 
-# Test coverage
+# Test coverage & E2E artifacts
 coverage/
+playwright-report/
+test-results/
 
 # Misc
 .vercel
