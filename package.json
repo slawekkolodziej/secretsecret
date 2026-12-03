@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.23.4"
   },
   "scripts": {
     "dev": "astro dev",
@@ -20,21 +20,22 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@astrojs/svelte": "^7.1.0",
-    "@astrojs/vercel": "^8.2.7",
-    "@tailwindcss/vite": "^4.1.13",
+    "@astrojs/svelte": "^9.1.6",
+    "@astrojs/vercel": "^12.0.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@vercel/kv": "^3.0.0",
-    "astro": "^5.13.5",
+    "astro": "^7.4.14",
     "hash-wasm": "^4.13.0",
     "humanize-duration": "^3.33.0",
+    "nanoid": "^6.0.2",
     "omgopass": "^3.2.1",
-    "svelte": "^5.38.6",
+    "svelte": "^5.60.0",
     "svelte-select": "^5.8.3",
     "tailwind-merge": "^3.3.1",
-    "tailwindcss": "^4.1.13",
+    "tailwindcss": "^4.3.5",
     "valibot": "^1.1.0"
   },
-  "packageManager": "yarn@4.1.1",
+  "packageManager": "pnpm@12.26.0",
   "devDependencies": {
     "@eslint/js": "^9.34.0",
     "@playwright/test": "^1.65.2",

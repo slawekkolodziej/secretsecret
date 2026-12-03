@@ -1,5 +1,3 @@
-import { argon2id } from 'hash-wasm';
-
 const SALT_LENGTH = 16;
 const IV_LENGTH = 12;
 const KEY_LENGTH_BYTES = 32;
@@ -87,6 +85,7 @@ async function deriveArgon2idKey(
   salt: Uint8Array<ArrayBuffer>,
   keyUsage: KeyUsage[]
 ): Promise<CryptoKey> {
+  const { argon2id } = await import('hash-wasm');
   const rawKey = await argon2id({
     password: enc.encode(password),
     salt,

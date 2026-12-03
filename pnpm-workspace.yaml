@@ -1,0 +1,22 @@
+packages:
+  - '.'
+
+# Supply-chain attack protections
+# Require packages to be published for at least 24 hours before installation
+minimumReleaseAge: 1440
+# Prevent trust-level downgrades (e.g. losing npm provenance / trusted publisher)
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - '@vercel/cli-config@0.4.0'
+  - '@vercel/cli-exec@1.0.1'
+  - '@vercel/functions@3.12.0'
+  - '@vercel/oidc@5.0.0'
+  - '@vercel/routing-utils@6.6.1'
+  - undici-types@6.21.0
+# Block transitive dependencies from using non-registry (git/tarball) specifiers
+blockExoticSubdeps: true
+# Explicitly allow lifecycle/build scripts only for vetted native dependencies
+allowBuilds:
+  '@tailwindcss/oxide': true
+  esbuild: true
+  sharp: true

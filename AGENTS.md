@@ -1,13 +1,15 @@
 # Agent Guidelines for secretsecret
 
 ## Build/Test Commands
-- `yarn dev` - Start development server
-- `yarn build` - Build for production
-- `yarn preview` - Preview production build
-- No lint/test commands configured - verify changes manually
+- `pnpm dev` - Start development server
+- `pnpm build` - Build for production
+- `pnpm preview` - Preview production build
+- `pnpm lint` - Run ESLint
+- `pnpm test:run` - Run unit tests (Vitest)
+- `pnpm test:e2e` - Run Playwright E2E tests
 
 ## Code Style
-- **Package Manager**: Use `yarn` (v4.1.1)
+- **Package Manager**: Use `pnpm` (v12)
 - **TypeScript**: Strict mode enabled, use explicit types
 - **Imports**: Use named imports, relative paths for local modules
 - **Naming**: camelCase for variables/functions, PascalCase for types/interfaces
