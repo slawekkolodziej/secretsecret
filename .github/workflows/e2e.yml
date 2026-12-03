@@ -1,0 +1,81 @@
+name: E2E (Vercel Preview)
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Target URL to run E2E tests against'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Wait for Vercel Preview deployment
+        id: vercel
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "Waiting for Vercel Preview deployment for commit $HEAD_SHA..."
+          for i in $(seq 1 36); do
+            DEPLOY_ID=$(gh api "repos/$REPO/deployments?sha=$HEAD_SHA&environment=Preview" --jq '.[0].id // empty')
+            if [ -n "$DEPLOY_ID" ]; then
+              STATUS_JSON=$(gh api "repos/$REPO/deployments/$DEPLOY_ID/statuses" --jq '.[0]')
+              STATE=$(echo "$STATUS_JSON" | jq -r '.state // empty')
+              URL=$(echo "$STATUS_JSON" | jq -r '.environment_url // empty')
+              echo "Attempt $i: deployment=$DEPLOY_ID state=$STATE url=$URL"
+              if [ "$STATE" = "success" ] && [ -n "$URL" ]; then
+                echo "url=$URL" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if [ "$STATE" = "failure" ] || [ "$STATE" = "error" ]; then
+                echo "Vercel deployment failed with state: $STATE"
+                exit 1
+              fi
+            else
+              echo "Attempt $i: waiting for deployment to be created..."
+            fi
+            sleep 5
+          done
+          echo "Timed out waiting for Vercel Preview deployment"
+          exit 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install Playwright Chromium
+        run: yarn playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        env:
+          BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.url || steps.vercel.outputs.url }}
+        run: yarn test:e2e
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
