@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { encryptData } from '../lib/browserCrypto';
+  import { encryptData, encryptDataWithRandomKey } from '../lib/browserCrypto';
   import type { CreateSecretPayload } from '../lib/schema';
   import CreateSecretForm from './CreateSecretForm.svelte';
   import PresentShareLink from './PresentShareLink.svelte';
@@ -8,7 +8,17 @@
     null;
 
   async function handleSubmit(data: CreateSecretPayload) {
-    const secret = await encryptData(data.secret, data.passphrase);
+    let secret: string;
+    let oneClickKey: string | null = null;
+
+    if (data.oneClick) {
+      const encryptedResult = await encryptDataWithRandomKey(data.secret);
+      secret = encryptedResult.encrypted;
+      oneClickKey = encryptedResult.key;
+    } else {
+      secret = await encryptData(data.secret, data.passphrase);
+    }
+
     const result = await fetch('/api/secrets', {
       method: 'POST',
       headers: {
@@ -25,10 +35,10 @@
       const { id } = await result.json();
       const baseUrl = getShareUrl(id);
 
-      if (data.oneClick) {
-        // One-click: embed password in URL hash
+      if (data.oneClick && oneClickKey) {
+        // One-click: embed random 256-bit key in URL hash
         shareData = {
-          link: baseUrl + '#' + encodeURIComponent(data.passphrase),
+          link: baseUrl + '#' + encodeURIComponent(oneClickKey),
           oneClick: true
         };
       } else {

@@ -186,7 +186,7 @@
       syllablesCount: 6,
       minSyllableLength: 3,
       maxSyllableLength: 6,
-      hasNumbers: false,
+      hasNumbers: true,
       titlecased: false,
       separators: '-'
     });
@@ -286,41 +286,49 @@
 
       <svelte:fragment slot="content">
         <div class="space-y-4">
-          <div class="relative">
-            <Input
-              id="passphrase"
-              label="Password to protect your secret:"
-              placeholder="Password used to encrypt your secret..."
-              error={errors.passphrase}
-              type="text"
-              maxLength={MAX_PASS_LENGTH}
-              autocomplete="off"
-              bind:value={formData.passphrase}
-              class="width-full"
-            />
-            <button
-              type="button"
-              aria-label="Generate new password"
-              class="absolute top-0 right-0 mt-8.5 mr-3 cursor-pointer"
-              on:click={updatePassword}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
+          {#if formData.oneClick}
+            <p class="text-sm text-muted-600">
+              A random 256-bit encryption key will be automatically generated
+              and embedded in the share link. Disable single click access below
+              to protect the secret with a custom password instead.
+            </p>
+          {:else}
+            <div class="relative">
+              <Input
+                id="passphrase"
+                label="Password to protect your secret:"
+                placeholder="Password used to encrypt your secret..."
+                error={errors.passphrase}
+                type="text"
+                maxLength={MAX_PASS_LENGTH}
+                autocomplete="off"
+                bind:value={formData.passphrase}
+                class="width-full"
+              />
+              <button
+                type="button"
+                aria-label="Generate new password"
+                class="absolute top-0 right-0 mt-8.5 mr-3 cursor-pointer"
+                on:click={updatePassword}
               >
-                <path
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M4 13v-1a8 8 0 0 1 14.2-5m1.7 4 .1 1a8 8 0 0 1-14 5.3m3-.3H6v.3M18.2 4v3m0 0v0h-3M6 20v-2.7"
-                />
-              </svg>
-            </button>
-          </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                >
+                  <path
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 13v-1a8 8 0 0 1 14.2-5m1.7 4 .1 1a8 8 0 0 1-14 5.3m3-.3H6v.3M18.2 4v3m0 0v0h-3M6 20v-2.7"
+                  />
+                </svg>
+              </button>
+            </div>
+          {/if}
 
           <hr class="my-6 border-neutral-200" />
           <p>Settings below are stored locally in your browser.</p>
@@ -354,7 +362,7 @@
             <CheckBox
               id="one-click"
               bind:checked={formData.oneClick}
-              label="Embed password in the hash part of the generated URL"
+              label="Embed a random 256-bit key in the hash part of the generated URL"
             />
           </FormField>
         </div>
@@ -387,18 +395,22 @@
             <div class="text-sm text-muted-600 space-y-2">
               <ul class="list-disc pl-4 space-y-4">
                 <li>
-                  Your secret is encrypted in your browser using the <a
+                  Your secret is encrypted locally in your browser using
+                  <strong>AES-256-GCM</strong> via the
+                  <a
                     class="underline"
                     href="https://developer.mozilla.org/en-US/docs/Web/API/Crypto"
                     target="_blank"
                   >
                     Web Crypto API</a
-                  > with PBKDF2 key derivation. The password never leaves your device.
+                  >. Password-protected secrets use <strong>Argon2id</strong> key
+                  derivation, and the password or key never leaves your device.
                 </li>
                 <li>
-                  One-click links embed the password in the URL hash fragment
-                  (#), which is never sent to the server, ensuring complete
-                  end-to-end security.
+                  One-click links generate a random 256-bit key and embed it in
+                  the URL hash fragment (#), which is never sent to the server,
+                  providing end-to-end, post-quantum-resistant symmetric
+                  security.
                 </li>
                 <li>
                   Files are never directly uploaded to the server. Instead their
